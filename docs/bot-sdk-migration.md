@@ -1,9 +1,10 @@
 # Bot SDK migration
 
-This actor requires OBCX SDK/core `>=2.7.0,<3.0.0` and input contract schema 3. Its scheduler
-ABI and `OBCX_ACTOR_EXPORT_V2` remain V2; `package.toml` itself remains manifest
-schema 2. A schema-2 actor or old core must be rejected before factory execution,
-not accepted because its numeric ABI is still 2.
+This actor requires OBCX SDK/core `>=2.7.0,<3.0.0`, actor ABI 3 and input
+contract schema 3. The manifest format remains schema 2 and the export macro
+remains `OBCX_ACTOR_EXPORT_V2`. ABI-2 builds must be rejected before factory
+execution. The typed reply example forwards the original `Platform`-scoped
+conversation and variant message ID without parsing native routes.
 
 ## Actor-owned scope
 

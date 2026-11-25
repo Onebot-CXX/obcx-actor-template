@@ -1,11 +1,11 @@
 # OBCX Actor Template
 
-This repository is the canonical starting point for a native ABI 2 OBCX actor
+This repository is the canonical starting point for a native ABI 3 OBCX actor
 package. It uses `ReflectedActor<Derived>`, typed `handle` overloads,
 `ActorTask<ActorResult>`, canonical v2 `package.toml` metadata, the installed
 OBCX 2.x SDK with actor input contract schema 3, and `OBCXPackages.cmake`.
-The package manifest schema and numeric actor ABI stay at 2; neither is the
-input-contract schema. It contains no runtime adapter or alternate extension
+The package manifest stays at schema 2. Actor ABI 3 and input contract schema 3
+are separate version checks. It contains no runtime adapter or alternate extension
 system. See [bot SDK migration](docs/bot-sdk-migration.md) for the
 compatibility boundary and validation status.
 
@@ -13,7 +13,7 @@ compatibility boundary and validation status.
 
 1. Copy or instantiate this repository as an actor-named project.
 2. Update every required field in `package.toml`. Keep `package.kind = "actor"`,
-   `actor.abi = 2`, `artifact.kind = "shared-library"`, and
+   `actor.abi = 3`, `artifact.kind = "shared-library"`, and
    `actor.entrypoint = "obcx_create_actor_v2"`, and
    `actor.input_contract_schema = 3`. List only built and
    verified release targets in `artifact.platforms`.
@@ -69,7 +69,11 @@ onto this pool.
 This optional helper is documentation, not an extra handler in the template.
 The caller supplies the generation-owned `BotClient`, the admitted typed event
 and explicit send limits from its own policy. Passing the original references
-preserves the complete conversation scope without reconstructing native routes.
+preserves the complete conversation scope without reconstructing native routes. The
+installation's `Platform` is `OneBot11` or `Telegram`, and the message and
+conversation IDs are variants of their platform-specific types. If a handler
+needs a native ID, inspect the matching alternative with `std::get_if` rather
+than parsing the event envelope.
 
 ```cpp
 #include <core/bot/bot_client.hpp>
