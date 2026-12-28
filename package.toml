@@ -6,10 +6,10 @@ artifact = { "kind" = "shared-library", "name" = "example", "target" = "example_
   "linux-arm64",
 ] }
 dependencies = { "libraries" = [], "actors" = [], "system" = [
-  { "id" = "obcx-sdk", "version" = ">=2.7.0,<3.0.0", "targets" = [
+  { "id" = "obcx-sdk", "version" = ">=2.8.0,<3.0.0", "targets" = [
     "obcx::obcx_core",
   ], "visibility" = "private" },
 ] }
 test_dependencies = { "libraries" = [], "system" = [] }
-compatibility = { "cpp_standard" = 26, "compiler" = { "id" = "GNU", "version" = ">=16.1.0" }, "stdlib" = "libstdc++", "cxx11_abi" = 1, "pic" = true, "obcx" = ">=2.7.0,<3.0.0", "actor_abi_min" = 3, "actor_abi_max" = 3, "reflection_macro" = 202506 }
+compatibility = { "cpp_standard" = 26, "compiler" = { "id" = "GNU", "version" = ">=16.1.0" }, "stdlib" = "libstdc++", "cxx11_abi" = 1, "pic" = true, "obcx" = ">=2.8.0,<3.0.0", "actor_abi_min" = 3, "actor_abi_max" = 3, "reflection_macro" = 202506 }
 publication = { "repository" = "https://github.com/Onebot-CXX/obcx-actor-template", "homepage" = "https://github.com/Onebot-CXX/obcx-actor-template", "license" = "MIT", "description" = "Template native V2 actor package for OBCX" }

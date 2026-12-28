@@ -4,12 +4,18 @@
 
 namespace obcx::actors {
 
+auto ExampleActor::prepare_generation(core::ActorContext &context)
+    -> core::ActorPreparationResult {
+  config_ = cfg::parse<config_type>(context.config());
+  return core::ActorPreparationResult::ready();
+}
+
 auto ExampleActor::handle(const events::ExampleRequested &request,
                           const core::MessageEnvelope &message,
                           core::ActorContext &context) -> core::ActorResult {
   context.throw_if_cancelled();
-  const auto id_prefix =
-      context.config().get_value<std::string>("id_prefix").value_or("example");
+  // Preserve the original ID only on absence, not on an explicit empty string.
+  const auto id_prefix = config_.id_prefix.value_or("example");
   auto result = core::ActorResult::success();
   result.emit(events::ExampleHandled{.text = request.text}, message,
               core::ActorEmitOptions{.id = id_prefix + ":" + message.id});

@@ -3,7 +3,8 @@
 This repository is the canonical starting point for a native ABI 3 OBCX actor
 package. It uses `ReflectedActor<Derived>`, typed `handle` overloads,
 `ActorTask<ActorResult>`, canonical v2 `package.toml` metadata, the installed
-OBCX 2.x SDK with actor input contract schema 3, and `OBCXPackages.cmake`.
+OBCX SDK `>=2.8.0,<3.0.0` with input contract schema 3 and mandatory
+sidecars, and `OBCXPackages.cmake`.
 The package manifest stays at schema 2. Actor ABI 3 and input contract schema 3
 are separate version checks. It contains no runtime adapter or alternate extension
 system. See [bot SDK migration](docs/bot-sdk-migration.md) for the
@@ -35,6 +36,9 @@ compatibility boundary and validation status.
    ordinary command name remains the configuration, catalog, header, and
    invocation identity. Do not put a handler name or callable in the command
    declaration.
+6. Describe stored input in `config_type` and parse it during generation
+   preparation as shown below. Update any `cfg::Wiring` suggestions when you
+   rename a message or command; they must match the exported contract.
 
 `OBCX_ACTOR_EXPORT_V2` supplies the numeric ABI generation, factory,
 destructor, actor name, actor version, and generated schema-3 input contract.
@@ -106,24 +110,37 @@ complete outcome rather than hiding it behind a success boolean.
 The supported baseline is Linux x86_64/arm64, CMake 3.30+, GCC 16.1+, C++26,
 `-freflection`, and `__cpp_impl_reflection >= 202506L`.
 
-Use core's `scripts/actor_build.py` with a frozen, matching installed OBCX 2.x
-SDK and an explicit production workspace selecting `onebot-cxx.example`.
+Use core's `scripts/actor_build.py` with a frozen, matching installed SDK and
+an explicit production workspace selecting `onebot-cxx.example`. Both the
+`obcx-sdk` dependency and `compatibility.obcx` require `>=2.8.0,<3.0.0`.
 CMake resolves the graph offline; see core's `packaging/actors/README.md` and
-`docs/architecture/package-cmake.md`. Do not build an actor target in the live
+`docs/actor-configuration-schema.md`. Do not build an actor target in the live
 core workspace: transitive rebuilding can replace the running core library.
 Compilation uses at least six workers, or all available cores when load is low.
-A new input-contract generation needs a matching core rollout; actor-only reload
-cannot activate the incompatible SDK. Builds do not deploy or restart anything.
+Moving from a host without sidecar support requires a separately approved core
+restart, even though the input contract stays at schema 3. Building does not
+deploy or restart anything.
 
-The installed-SDK bootstrap requires all four `OBCX_PACKAGES_WORKSPACE`,
-`OBCX_PACKAGES_CACHE`,
-`OBCX_PACKAGES_MODE`, `OBCX_PACKAGES_STATE_DIR` variables, an explicit build
-configuration and SDK prefix. Keep generated state outside package sources;
-expanded standalone distribution acceptance is deferred, not implicitly enabled
-by a short `cmake -S .` command.
+The installed-SDK bootstrap requires `OBCX_PACKAGES_WORKSPACE`,
+`OBCX_PACKAGES_CACHE`, `OBCX_PACKAGES_MODE`, `OBCX_PACKAGES_NETWORK` and
+`OBCX_PACKAGES_STATE_DIR`, an explicit build configuration and SDK prefix.
+Keep generated state outside package sources. A short `cmake -S .` command
+alone does not supply the required workspace settings.
 
-The shared actor is installed under `lib/obcx/actors/` and its canonical
-metadata under `share/obcx/packages/<package-id>/package.toml`.
+Use `obcx_install_actor(example_actor DESTINATION lib/obcx/actors)` instead
+of a separate library install. Install the matching host first in a fresh
+release prefix, then the Actor. On Linux the pair is `example.so` and
+`example.actor.json`; keep `share/obcx/packages/onebot-cxx.example/package.toml`
+as well. Run the SDK's `verify-release` after installation. Wrap later byte
+changes in `fixup`, then run `verify-release` again. Never edit the JSON or pair it with a
+replacement library. Even disabled entries need the verified pair.
+
+中文：宿主及 SDK 均须满足 `>=2.8.0,<3.0.0`，不能仅凭 ABI 3 判断兼容。
+用冻结的已安装 SDK 和 `scripts/actor_build.py` 在隔离目录构建。先将匹配的
+宿主安装到全新发布目录，再用 `obcx_install_actor` 安装同目录下的库与生成的
+`example.actor.json`，同时保留包清单。后续修改二进制须通过 SDK 的 `fixup`
+执行，并以 `verify-release` 验证最终文件。禁用的条目也需要匹配的文件对；
+不要手写 JSON 或只替换库。
 
 ## Dependencies
 
@@ -148,7 +165,7 @@ enabled = true
 partition = "conversation_id"
 
 [actors.example.config]
-id_prefix = "example"
+id_prefix = "demo"
 
 [command_runtime]
 timeout_ms = 5000
@@ -192,16 +209,36 @@ validation, are excluded from platform catalogs, and never change which typed
 `handle` overload receives the request. Help bounds and both access policies
 are explicit whenever routes exist. Core reserves `help`; actors cannot declare
 or own it. Use exact platform, bot-installation, and native IDs for scoped
-allowlists or denylists; see
-[`docs/architecture/actor-command-routing.md`](../../docs/architecture/actor-command-routing.md).
+allowlists or denylists. Review the final route against the candidate Bot list.
 
-Actor-owned configuration must be read from the immutable generation view:
+### Reflected options / 反射配置
+
+`src/example_actor.hpp` makes `ExampleConfig` the public `config_type` of
+`ExampleActor`. The installed `core/actor/actor_config.hpp` supplies the
+annotations and decoder. Declare fields without initializers. In
+`prepare_generation`, read the immutable Actor view once per generation:
 
 ```cpp
-auto id_prefix = context.config()
-                     .get_value<std::string>("id_prefix")
-                     .value_or("example");
+config_ = cfg::parse<config_type>(context.config());
 ```
+
+This declaration also generates `contract.config_schema_v1` in the sidecar.
+Its only private path, `actors.example.config.id_prefix`, is an optional TOML
+string. With no key or no private table, the optional stays empty. The
+`ExampleRequested` handler preserves its existing `example:<id>` behavior;
+explicit `""` emits `:<id>` and `"demo"` emits `demo:<id>`. Neither the schema
+nor the editor supplies a value. Other private keys and non-strings are errors.
+`cfg::Label` and `cfg::Description` supply English and Chinese text. The
+`ExampleRequested` and `ExampleBlockingRequested` stage suggestions are
+independent. Neither they nor the command suggestion activate routes or infer
+outputs.
+
+中文：以 `ExampleActor::config_type` 指向无成员初始值的 `ExampleConfig`。
+`cfg::Label` 和 `cfg::Description` 分别提供英中双语标题和说明。SDK 用同一份
+声明生成 `config_schema_v1`，并在每代准备时通过 `cfg::parse` 严格读取私有表。
+唯一字段 `actors.example.config.id_prefix` 是可选字符串；不写字段或整个私有表
+都保留缺席，原有处理器仍发出 `example:<id>`。显式空串产生 `:<id>`，不能把
+两者混同。其他键或错误类型会被拒绝。同步与阻塞处理阶段分别建议，阶段和命令均须另行确认。
 
 Keep any derived settings on the actor instance. Do not call
 `ConfigLoader::instance()`, use mutable namespace globals/function statics for
